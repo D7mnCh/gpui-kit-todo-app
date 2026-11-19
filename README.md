@@ -3,11 +3,12 @@ todo app using GPUI framework
 # Resources
 - [gpui-kit doc](https://gpui-kit.com/docs/)
   - gpui-kit and gpui crates are kinda the same, but gpui-kit have custom elements if i understand correctly
-- [zedrepo](https://github.com/zed-industries/zed/blob/main/crates)
+- [zed repo](https://github.com/zed-industries/zed/blob/main/crates)
 # Notes
 - Elements built with Style in a css style
 - main axis is the horizontal one, the other is cross axis which is the vertical one
-- flex is a property that give alignment and layout functions to a div, in order to work need a child that the properities will impl on that child
+- flex is a property that give alignment and layout functions to a div, in order to work need a child that the properties will impl on that child
 - flex functions doesn't work on nested child's children
 # Todo
+- learn gpui from gpui-kit
 - what is Entity ?
