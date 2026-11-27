@@ -9,6 +9,7 @@ todo app using GPUI framework
 - main axis is the horizontal one, the other is cross axis which is the vertical one
 - flex is a property that give alignment and layout functions to a div, in order to work need a child that the properties will impl on that child
 - flex functions doesn't work on nested child's children
-# Todo
 - learn gpui from gpui-kit
+- if you change entity, make `cx.notify()`
+# Todo
 - what is Entity ?
