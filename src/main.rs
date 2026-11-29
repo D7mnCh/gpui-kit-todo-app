@@ -81,14 +81,11 @@ impl Render for TodoApp {
             .h_10()
             .rounded_md()
             .p_1();
-        let todos_list_properties = div().bg(gray_900()).size_full();
-        /*
-         NOTE want all todos to be within the gray box, current behavior even with
-         size_full() (which should fill the rest space with inner box). i don't know
-         why it kept allocating more space after the vertical edge of todos list box
-        */
+        // flex_1 => take availabe space parent space, min_h_0 => don't over take space
+        let todos_list_properties = div().flex_1().min_h_0().bg(gray_900());
         let todos_list = v_flex()
-            .overflow_scrollbar()
+            // NOTE overflow_scrollbar() doesn't show vertical scroll bar, but only the horizontal one
+            .overflow_y_scrollbar()
             .border_1()
             .border_color(gray_400())
             .children(self.todos.iter().map(|todo| {
@@ -101,7 +98,8 @@ impl Render for TodoApp {
                     .border_color(gray_400())
                     .bg(gray_600())
                     .p_3()
-                    .gap_5()
+                    .gap_3()
+                    // TODO want to make vertical bar between theme
                     .child(completed)
                     .child(todo.title.clone())
             }));
@@ -119,17 +117,16 @@ fn main() {
         gpui_kit::init(cx);
 
         let bound = Bounds::centered(None, size(px(500.), px(500.)), cx);
-        let title_bar = Some(TitlebarOptions {
+        let title_bar_options = Some(TitlebarOptions {
             title: Some(SharedString::new("Todo")),
             ..Default::default()
         });
         let window_options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bound)),
-            titlebar: title_bar,
+            titlebar: title_bar_options,
             ..Default::default()
         };
 
-        // NOTE want to ?, but didn't work
         cx.open_window(window_options, |window, cx| {
             cx.new(|cx| TodoApp::new(window, cx))
         })
