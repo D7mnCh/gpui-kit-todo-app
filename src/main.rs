@@ -42,10 +42,43 @@ impl TodoApp {
             }),
         ];
 
+        let todos = vec![
+            Todo {
+                id: 0,
+                title: String::from("1"),
+                completed: false,
+            },
+            Todo {
+                id: 1,
+                title: String::from("2"),
+                completed: false,
+            },
+            Todo {
+                id: 2,
+                title: String::from("3"),
+                completed: false,
+            },
+            Todo {
+                id: 3,
+                title: String::from("4"),
+                completed: false,
+            },
+            Todo {
+                id: 4,
+                title: String::from("5"),
+                completed: false,
+            },
+            Todo {
+                id: 5,
+                title: String::from("6"),
+                completed: false,
+            },
+        ];
+
         Self {
-            next_todo_id: 0,
+            next_todo_id: todos.len(),
             input,
-            todos: Vec::new(),
+            todos,
             _subscription,
         }
     }
@@ -68,11 +101,25 @@ impl TodoApp {
     }
 
     fn toggle_complition(&mut self, todo_id: usize, cx: &mut Context<Self>) {
-        let todo = &mut self.todos[todo_id];
+        // was indexing by id to get todo, this is not correct cuz if the id=10,
+        // and todos.len() = 1, i get out of bound. should get todo by using id
+        // to "search"(not using it to index). So there's a deference between id and index
+        let Some(todo) = self.todos.iter_mut().find(|todo| todo.id == todo_id) else {
+            return;
+        };
         todo.completed.toggle();
         cx.notify();
     }
-    fn _remove_todo(&mut self) {}
+    fn remove_todo(&mut self, todo_id: usize, cx: &mut Context<Self>) {
+        if !self.todos.is_empty() {
+            let Some(todo_indx) = self.todos.iter_mut().position(|todo| todo.id == todo_id) else {
+                return;
+            };
+            let _ = self.todos.remove(todo_indx);
+            self.next_todo_id -= 1;
+            cx.notify();
+        }
+    }
 }
 
 impl Render for TodoApp {
@@ -116,14 +163,20 @@ impl Render for TodoApp {
                     .bg(gray_600())
                     .p_3()
                     .gap_3()
-                    // TODO disconnect remove/done box from todo-title and make (only) scrollable
+                    // TODO disconnect remove/done button box from todo title box and make (only) scrollable
                     .child(
-                        Button::new(("toggle", id))
+                        Button::new(("toggle-complete", id))
                             .primary()
                             .label(completed)
                             .on_click(
                                 cx.listener(move |this, _, _, cx| this.toggle_complition(id, cx)),
                             ),
+                    )
+                    .child(
+                        Button::new(("remove-todo", id))
+                            .primary()
+                            .label("remove")
+                            .on_click(cx.listener(move |this, _, _, cx| this.remove_todo(id, cx))),
                     )
                     .child(todo.title.clone())
             }));
@@ -140,7 +193,7 @@ fn main() {
     gpui_kit::application().run(|cx| {
         gpui_kit::init(cx);
 
-        let bound = Bounds::centered(None, size(px(500.), px(500.)), cx);
+        let bound = Bounds::centered(None, size(px(600.), px(500.)), cx);
         let title_bar_options = Some(TitlebarOptions {
             title: Some(SharedString::new("Todo")),
             ..Default::default()
