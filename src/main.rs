@@ -6,13 +6,19 @@ use gpui_kit::{
         input::{InputEvent, InputState},
         v_flex,
     },
-    component::{blue_900, gray_400, gray_600, gray_900, red_900, scroll::ScrollableElement},
+    component::{
+        blue_900,
+        button::{Button, ButtonVariants},
+        gray_400, gray_600, gray_900, red_900,
+        scroll::ScrollableElement,
+    },
     div, green,
     prelude::Context,
     px, size,
 };
 
 struct Todo {
+    id: usize,
     title: String,
     completed: bool,
 }
@@ -20,6 +26,7 @@ struct Todo {
 struct TodoApp {
     input: Entity<InputState>,
     todos: Vec<Todo>,
+    next_todo_id: usize,
     // NOTE don't know what this is
     _subscription: Vec<Subscription>,
 }
@@ -36,6 +43,7 @@ impl TodoApp {
         ];
 
         Self {
+            next_todo_id: 0,
             input,
             todos: Vec::new(),
             _subscription,
@@ -49,19 +57,26 @@ impl TodoApp {
         }
 
         self.todos.push(Todo {
+            id: self.next_todo_id,
             title,
             completed: false,
         });
+        self.next_todo_id += 1;
 
         self.input.update(cx, |input, cx| input.clean(window, cx));
         cx.notify();
     }
 
+    fn toggle_complition(&mut self, todo_id: usize, cx: &mut Context<Self>) {
+        let todo = &mut self.todos[todo_id];
+        todo.completed.toggle();
+        cx.notify();
+    }
     fn _remove_todo(&mut self) {}
 }
 
 impl Render for TodoApp {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let todo_box_properties = div().flex().items_center().justify_center();
         let todo_box = div()
             .v_flex()
@@ -84,7 +99,7 @@ impl Render for TodoApp {
         // flex_1 => take availabe space parent space, min_h_0 => don't over take space
         let todos_list_properties = div().flex_1().min_h_0().bg(gray_900());
         let todos_list = v_flex()
-            // NOTE overflow_scrollbar() doesn't show vertical scroll bar, but only the horizontal one
+            // BUG overflow_scrollbar() doesn't show vertical scroll bar, but only the horizontal one
             .overflow_y_scrollbar()
             .border_1()
             .border_color(gray_400())
@@ -93,14 +108,23 @@ impl Render for TodoApp {
                     false => "Uncompleted",
                     true => "Done",
                 };
+                let id = todo.id;
+
                 h_flex()
                     .border_y_1()
                     .border_color(gray_400())
                     .bg(gray_600())
                     .p_3()
                     .gap_3()
-                    // TODO want to make vertical bar between theme
-                    .child(completed)
+                    // TODO disconnect remove/done box from todo-title and make (only) scrollable
+                    .child(
+                        Button::new(("toggle", id))
+                            .primary()
+                            .label(completed)
+                            .on_click(
+                                cx.listener(move |this, _, _, cx| this.toggle_complition(id, cx)),
+                            ),
+                    )
                     .child(todo.title.clone())
             }));
 
