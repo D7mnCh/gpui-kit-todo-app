@@ -16,7 +16,7 @@ use gpui_kit::{
     },
     div, green,
     prelude::Context,
-    px, size,
+    px, rems, size,
 };
 
 struct Todo {
@@ -72,7 +72,9 @@ impl TodoApp {
             },
             Todo {
                 id: 5,
-                title: String::from("6"),
+                title: String::from(
+                    " Large text is formatted text with a font size much bigger than normal so it’s easier for people with low vision to read, typically at least 18 points (about 24px on the web). Large-text formats can also include other changes to improve readability, and web standards define large text as 18pt. ",
+                ),
                 completed: false,
             },
         ];
@@ -139,14 +141,8 @@ impl Render for TodoApp {
             .p_2();
 
         let header = div().child("Tasks").text_center().text_color(green());
-        let input_container = div()
-            .justify_end()
-            .w_full()
-            .bg(gray_800())
-            .rounded_md()
-            .p_1();
+        let input_container = div().w_full().bg(gray_800()).rounded_md().p_1();
         // flex_1 => take available space parent space, min_h_0 => don't over take space
-        // TODO let title be wrapped and let checkbox has fixed position at center(achieve this by items_center())
         let todo_list = v_flex()
             .flex_1()
             .min_h_0()
@@ -159,12 +155,12 @@ impl Render for TodoApp {
 
                 h_flex()
                     .border_1()
+                    .justify_between()
                     .border_color(gray_400())
                     .rounded_md()
                     .bg(gray_600())
                     .p_2()
                     .gap_3()
-                    // TODO let remove-todo at the end
                     .child(
                         Checkbox::new(("toggle-todo-complete", id))
                             .checked(todo.completed)
@@ -172,7 +168,12 @@ impl Render for TodoApp {
                                 cx.listener(move |this, _, _, cx| this.toggle_completion(id, cx)),
                             ),
                     )
-                    .child(Label::new(todo.title.clone()))
+                    .child(
+                        Label::new(todo.title.clone())
+                            .line_height(rems(1.5))
+                            // wrapping works by giving a width  for label
+                            .w_3_5(),
+                    )
                     .child(
                         Button::new(("remove-todo", id))
                             .primary()
