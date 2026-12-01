@@ -10,9 +10,8 @@ use gpui_kit::{
         blue_900,
         button::{Button, ButtonVariants},
         checkbox::Checkbox,
-        gray_400, gray_600, gray_900,
+        gray_400, gray_600, gray_800, gray_900,
         label::Label,
-        red_900,
         scroll::ScrollableElement,
     },
     div, green,
@@ -103,7 +102,7 @@ impl TodoApp {
         cx.notify();
     }
 
-    fn toggle_complition(&mut self, todo_id: usize, cx: &mut Context<Self>) {
+    fn toggle_completion(&mut self, todo_id: usize, cx: &mut Context<Self>) {
         // was indexing by id to get todo, this is not correct cuz if the id=10,
         // and todos.len() = 1, i get out of bound. should get todo by using id
         // to "search"(not using it to index). So there's a deference between id and index
@@ -126,47 +125,51 @@ impl TodoApp {
 
 impl Render for TodoApp {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let todo_box_properties = div().flex().items_center().justify_center();
-        let todo_box = div()
+        let root = div().flex().items_center().justify_center().bg(gray_900());
+        // container == properties
+        let root_container = div()
             .v_flex()
             .w_2_3()
             .h_4_5()
             .bg(blue_900())
             .border_1()
             .border_color(gray_400())
+            .rounded_md()
             .gap_3()
             .p_2();
 
-        let todo_header = div().child("TODO").text_center().text_color(green());
-        let input_properties = div()
+        let header = div().child("Tasks").text_center().text_color(green());
+        let input_container = div()
             .justify_end()
             .w_full()
-            .bg(red_900())
-            .h_10()
+            .bg(gray_800())
             .rounded_md()
             .p_1();
-        // flex_1 => take availabe space parent space, min_h_0 => don't over take space
-        let todos_list_properties = div().flex_1().min_h_0().bg(gray_900());
-        let todos_list = v_flex()
+        // flex_1 => take available space parent space, min_h_0 => don't over take space
+        // TODO let title be wrapped and let checkbox has fixed position at center(achieve this by items_center())
+        let todo_list = v_flex()
+            .flex_1()
+            .min_h_0()
             // BUG overflow_scrollbar() doesn't show vertical scroll bar, but only the horizontal one
+            // TODO let scrollbar at edge, not overlapped with todos boxes
             .overflow_y_scrollbar()
-            .border_1()
-            .border_color(gray_400())
+            .gap_1()
             .children(self.todos.iter().map(|todo| {
                 let id = todo.id;
 
                 h_flex()
-                    .border_y_1()
+                    .border_1()
                     .border_color(gray_400())
+                    .rounded_md()
                     .bg(gray_600())
-                    .p_3()
+                    .p_2()
                     .gap_3()
                     // TODO let remove-todo at the end
                     .child(
-                        Checkbox::new(("toggle-todo-complet", id))
+                        Checkbox::new(("toggle-todo-complete", id))
                             .checked(todo.completed)
                             .on_change(
-                                cx.listener(move |this, _, _, cx| this.toggle_complition(id, cx)),
+                                cx.listener(move |this, _, _, cx| this.toggle_completion(id, cx)),
                             ),
                     )
                     .child(Label::new(todo.title.clone()))
@@ -178,11 +181,15 @@ impl Render for TodoApp {
                     )
             }));
 
-        todo_box_properties.child(todo_box.children([
-            todo_header,
-            input_properties.child(Input::new(&self.input)),
-            todos_list_properties.child(todos_list),
-        ]))
+        root.child(
+            root_container.children([
+                header.into_any_element(),
+                input_container
+                    .child(Input::new(&self.input))
+                    .into_any_element(),
+                todo_list.into_any_element(),
+            ]),
+        )
     }
 }
 
