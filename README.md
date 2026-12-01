@@ -4,6 +4,7 @@ todo app using GPUI framework
 - [gpui-kit doc](https://gpui-kit.com/docs/)
   - gpui-kit and gpui crates are kinda the same, but gpui-kit have custom elements if i understand correctly
 - [zed repo](https://github.com/zed-industries/zed/blob/main/crates)
+- [simple gpui todo app made by other one that i take inspration from..uhhm a lot -.-](https://github.com/SeanPedersen/gpui-todo-app)
 # Notes
 - Elements built with Style in a css style
 - main axis is the horizontal one, the other is cross axis which is the vertical one

@@ -9,7 +9,10 @@ use gpui_kit::{
     component::{
         blue_900,
         button::{Button, ButtonVariants},
-        gray_400, gray_600, gray_900, red_900,
+        checkbox::Checkbox,
+        gray_400, gray_600, gray_900,
+        label::Label,
+        red_900,
         scroll::ScrollableElement,
     },
     div, green,
@@ -116,7 +119,6 @@ impl TodoApp {
                 return;
             };
             let _ = self.todos.remove(todo_indx);
-            self.next_todo_id -= 1;
             cx.notify();
         }
     }
@@ -151,10 +153,6 @@ impl Render for TodoApp {
             .border_1()
             .border_color(gray_400())
             .children(self.todos.iter().map(|todo| {
-                let completed = match todo.completed {
-                    false => "Uncompleted",
-                    true => "Done",
-                };
                 let id = todo.id;
 
                 h_flex()
@@ -163,22 +161,21 @@ impl Render for TodoApp {
                     .bg(gray_600())
                     .p_3()
                     .gap_3()
-                    // TODO disconnect remove/done button box from todo title box and make (only) scrollable
+                    // TODO let remove-todo at the end
                     .child(
-                        Button::new(("toggle-complete", id))
-                            .primary()
-                            .label(completed)
-                            .on_click(
+                        Checkbox::new(("toggle-todo-complet", id))
+                            .checked(todo.completed)
+                            .on_change(
                                 cx.listener(move |this, _, _, cx| this.toggle_complition(id, cx)),
                             ),
                     )
+                    .child(Label::new(todo.title.clone()))
                     .child(
                         Button::new(("remove-todo", id))
                             .primary()
                             .label("remove")
                             .on_click(cx.listener(move |this, _, _, cx| this.remove_todo(id, cx))),
                     )
-                    .child(todo.title.clone())
             }));
 
         todo_box_properties.child(todo_box.children([
