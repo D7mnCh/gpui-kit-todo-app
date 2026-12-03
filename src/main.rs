@@ -1,6 +1,8 @@
 use gpui_kit::{
-    AppContext, Bounds, Entity, IntoElement, ParentElement, Render, SharedString, Styled,
-    Subscription, TitlebarOptions, Window, WindowBounds, WindowOptions,
+    AppContext, Bounds, Entity, InteractiveElement, IntoElement, ParentElement, Render,
+    ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Subscription, TitlebarOptions,
+    Window, WindowBounds, WindowOptions,
+    assets::Assets,
     base::{
         Input, StyledExt, h_flex,
         input::{InputEvent, InputState},
@@ -28,6 +30,8 @@ struct Todo {
 struct TodoApp {
     input: Entity<InputState>,
     todos: Vec<Todo>,
+    // ScrollHandle needed when want to customize the position of the scrolling of an element
+    todo_list_scroll_handle: ScrollHandle,
     next_todo_id: usize,
     // NOTE don't know what this is
     _subscription: Vec<Subscription>,
@@ -83,6 +87,7 @@ impl TodoApp {
             next_todo_id: todos.len(),
             input,
             todos,
+            todo_list_scroll_handle: ScrollHandle::new(),
             _subscription,
         }
     }
@@ -143,44 +148,60 @@ impl Render for TodoApp {
         let header = div().child("Tasks").text_center().text_color(green());
         let input_container = div().w_full().bg(gray_800()).rounded_md().p_1();
         // flex_1 => take available space parent space, min_h_0 => don't over take space
-        let todo_list = v_flex()
+        let todo_list = div()
             .flex_1()
             .min_h_0()
-            // BUG overflow_scrollbar() doesn't show vertical scroll bar, but only the horizontal one
-            // TODO let scrollbar at edge, not overlapped with todos boxes
-            .overflow_y_scrollbar()
-            .gap_1()
-            .children(self.todos.iter().map(|todo| {
-                let id = todo.id;
+            .pr_4()
+            // .debug_below()
+            .child(
+                v_flex()
+                    .gap_1()
+                    .id("todo-list")
+                    .size_full()
+                    .track_scroll(&self.todo_list_scroll_handle)
+                    .overflow_y_scroll()
+                    .children(self.todos.iter().map(|todo| {
+                        let id = todo.id;
 
-                h_flex()
-                    .border_1()
-                    .justify_between()
-                    .border_color(gray_400())
-                    .rounded_md()
-                    .bg(gray_600())
-                    .p_2()
-                    .gap_3()
-                    .child(
-                        Checkbox::new(("toggle-todo-complete", id))
-                            .checked(todo.completed)
-                            .on_change(
-                                cx.listener(move |this, _, _, cx| this.toggle_completion(id, cx)),
-                            ),
-                    )
-                    .child(
-                        Label::new(todo.title.clone())
-                            .line_height(rems(1.5))
-                            // wrapping works by giving a width  for label
-                            .w_3_5(),
-                    )
-                    .child(
-                        Button::new(("remove-todo", id))
-                            .primary()
-                            .label("remove")
-                            .on_click(cx.listener(move |this, _, _, cx| this.remove_todo(id, cx))),
-                    )
-            }));
+                        h_flex()
+                            .border_1()
+                            .justify_between()
+                            .border_color(gray_400())
+                            .rounded_md()
+                            .bg(gray_600())
+                            .p_2()
+                            .child(
+                                Checkbox::new(("toggle-todo-complete", id))
+                                    .checked(todo.completed)
+                                    .on_change(cx.listener(move |this, _, _, cx| {
+                                        this.toggle_completion(id, cx)
+                                    })),
+                            )
+                            .child(
+                                Label::new(todo.title.clone())
+                                    // wrapping works by giving a width for label
+                                    .w_3_5()
+                                    .line_height(rems(1.5)),
+                            )
+                            .child(
+                                Button::new(("remove-todo", id))
+                                    .primary()
+                                    .label("remove")
+                                    .on_click(
+                                        cx.listener(move |this, _, _, cx| this.remove_todo(id, cx)),
+                                    ),
+                            )
+                    })),
+            )
+            .child(
+                div()
+                    .size_full()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .right_neg_2()
+                    .vertical_scrollbar(&self.todo_list_scroll_handle),
+            );
 
         root.child(
             root_container.children([
@@ -195,7 +216,7 @@ impl Render for TodoApp {
 }
 
 fn main() {
-    gpui_kit::application().run(|cx| {
+    gpui_kit::application().with_assets(Assets).run(|cx| {
         gpui_kit::init(cx);
 
         let bound = Bounds::centered(None, size(px(600.), px(500.)), cx);
