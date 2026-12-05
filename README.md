@@ -12,5 +12,8 @@ todo app using GPUI framework
 - flex functions doesn't work on nested child's children
 - learn gpui from gpui-kit
 - if you change entity, make `cx.notify()`
+- take available space => `flex_1()`
+- take "parent's" full high and width  => `size_full()`
+- padding is a reserve space for one element/child
 # Todo
 - what is Entity ?

@@ -1,25 +1,52 @@
 use gpui_kit::{
-    AppContext, Bounds, Entity, InteractiveElement, IntoElement, ParentElement, Render,
-    ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Subscription, TitlebarOptions,
-    Window, WindowBounds, WindowOptions,
+    AppContext, Bounds, BoxShadow, Entity, Hsla, InteractiveElement, IntoElement, ParentElement,
+    Render, Rgba, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Subscription,
+    TitlebarOptions, Window, WindowBounds, WindowOptions,
     assets::Assets,
     base::{
-        Input, StyledExt, h_flex,
+        self, CheckboxIndicator, CheckboxState, Input, StyledExt, h_flex,
         input::{InputEvent, InputState},
         v_flex,
     },
     component::{
-        blue_900,
-        button::{Button, ButtonVariants},
-        checkbox::Checkbox,
-        gray_400, gray_600, gray_800, gray_900,
+        Icon, IconName,
+        button::{Button, ButtonCustomVariant, ButtonVariants},
         label::Label,
         scroll::ScrollableElement,
     },
-    div, green,
-    prelude::Context,
-    px, rems, size,
+    div, green, linear_color_stop, linear_gradient, point,
+    prelude::{Context, FluentBuilder},
+    px, relative, rems, rgb, size,
 };
+
+// SIZES
+const WINDOW_WIDTH: f32 = 600.;
+const WINDOW_HEIGHT: f32 = 500.;
+const TODO_ITEM_WIDTH_AS_FRACTION: f32 = 0.97;
+const FADE_OVERLAY_HEIGHT: f32 = 20.;
+const SPACE_BTW_TODO_TITLE_IN_REMS: f32 = 1.5;
+const CHECKBOX_SIZE: f32 = 18.;
+const CHECKBOX_CHECK_ICON_SIZE: f32 = CHECKBOX_SIZE - 2.;
+
+// TODO change color of text and make it as like the one given with tokyonight
+// COLORS
+const TEXT_COLOR: u32 = 0xC0CAF5;
+const APP_BACKGROUND_COLOR: u32 = 0x0B1220;
+const ROOT_CONTAINER_BACKGROUND_COLOR: u32 = 0x17243A;
+const ROOT_CONTAINER_BORDER_COLOR: u32 = 0x334155;
+const ROOT_CONTAINER_SHADOW_COLOR: u32 = 0x000000;
+const INPUT_BACKGROUND_COLOR: u32 = 0x113C2E;
+const TODO_LIST_FADE_OVERLAY_COLOR: u32 = ROOT_CONTAINER_BACKGROUND_COLOR;
+const SCROLLBAR_COLOR: u32 = TEXT_COLOR;
+const TODO_ITEM_BACKGROUND_COLOR: u32 = 0x334155;
+const TODO_ITEM_BORDER_COLOR: u32 = 0x243247;
+const CHECKBOX_BACKGROUND_ON_CHECK_COLOR: u32 = 0x3B82F6;
+const CHECKBOX_CHECK_ICON_COLOR: u32 = 0xffffff;
+const CHECKBOX_BACKGROUND_ON_UNCHECK_COLOR: u32 = 0x243247;
+const CHECKBOX_BORDER_COLOR: u32 = 0x60A5FA;
+const REMOVE_TODO_BUTTON_BACKGROUND_COLOR: u32 = 0x3B82F6;
+const REMOVE_TODO_BUTTON_ON_HOVER_BACKGROUND_COLOR: u32 = 0x3B82F6;
+const REMOVE_TODO_BUTTON_ON_ACTIVE_BACKGROUND_COLOR: u32 = 0x3B82F6;
 
 struct Todo {
     id: usize,
@@ -39,7 +66,7 @@ struct TodoApp {
 
 impl TodoApp {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(|cx| InputState::new(window, cx));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Enter new task"));
         let _subscription = vec![
             cx.subscribe_in(&input, window, |this, _, event, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. }) {
@@ -132,76 +159,200 @@ impl TodoApp {
 
 impl Render for TodoApp {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let root = div().flex().items_center().justify_center().bg(gray_900());
+        let root = div()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(rgb(APP_BACKGROUND_COLOR));
+
         // container == properties
+        let root_container_shadow = vec![BoxShadow {
+            color: rgb(ROOT_CONTAINER_SHADOW_COLOR).into(),
+            offset: point(px(0.0), px(0.0)),
+            blur_radius: px(5.0),
+            spread_radius: px(3.0),
+            inset: false,
+        }];
         let root_container = div()
+            .shadow(root_container_shadow)
             .v_flex()
             .w_2_3()
             .h_4_5()
-            .bg(blue_900())
+            .bg(rgb(ROOT_CONTAINER_BACKGROUND_COLOR))
             .border_1()
-            .border_color(gray_400())
+            .border_color(rgb(ROOT_CONTAINER_BORDER_COLOR))
             .rounded_md()
             .gap_3()
             .p_2();
 
-        let header = div().child("Tasks").text_center().text_color(green());
-        let input_container = div().w_full().bg(gray_800()).rounded_md().p_1();
-        // flex_1 => take available space parent space, min_h_0 => don't over take space
-        let todo_list = div()
+        let header = div().child(
+            Label::new("Tasks")
+                .text_color(green())
+                .text_center()
+                .text_xl(),
+        );
+
+        let tasks_finished: usize = self.todos.iter().filter(|todo| todo.completed).count();
+        let tasks_remaining: usize = self.todos.len() - tasks_finished;
+        let tasks_info_header = div().child(
+            Label::new(format!(
+                "tasks remaining: {tasks_remaining} | tasks finished: {tasks_finished}"
+            ))
+            .text_color(rgb(TEXT_COLOR)),
+        );
+
+        let input_container = div()
+            .w_full()
+            .bg(rgb(INPUT_BACKGROUND_COLOR))
+            .rounded_md()
+            .p_1();
+
+        let fade_overlay_top = div()
+            .absolute()
+            .top_0()
+            .w(relative(TODO_ITEM_WIDTH_AS_FRACTION))
+            .h(px(20.0))
+            // i was cmp between floats with equal (hard to get it right), should use quantity operators instead
+            .when(-self.todo_list_scroll_handle.offset().y <= px(0.), |this| {
+                this.opacity(0.)
+            })
+            .bg(linear_gradient(
+                0., // fade begin top
+                linear_color_stop(
+                    // NOTE don't know why the need of this qualified syntax, i think it can detect the type from the context
+                    <Rgba as Into<Hsla>>::into(rgb(TODO_LIST_FADE_OVERLAY_COLOR)).opacity(0.0),
+                    0.0,
+                ),
+                linear_color_stop(
+                    <Rgba as Into<Hsla>>::into(rgb(TODO_LIST_FADE_OVERLAY_COLOR)),
+                    1.0,
+                ),
+            ));
+        let fade_overlay_bottom = div()
+            .absolute()
+            .bottom_0()
+            .w(relative(TODO_ITEM_WIDTH_AS_FRACTION))
+            .h(px(FADE_OVERLAY_HEIGHT))
+            .when(
+                -self.todo_list_scroll_handle.offset().y
+                    >= self.todo_list_scroll_handle.max_offset().y,
+                |this| this.opacity(0.),
+            )
+            .bg(linear_gradient(
+                0.0,
+                linear_color_stop(
+                    <Rgba as Into<Hsla>>::into(rgb(TODO_LIST_FADE_OVERLAY_COLOR)).opacity(0.0),
+                    1.0,
+                ),
+                linear_color_stop(
+                    <Rgba as Into<Hsla>>::into(rgb(TODO_LIST_FADE_OVERLAY_COLOR)),
+                    0.0,
+                ),
+            ));
+        // TODO change scrollbar color
+        let scrollbar = div()
+            .w_4()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .right_neg_1()
+            // BUG while scrolling, can focus on remove button
+            .vertical_scrollbar(&self.todo_list_scroll_handle);
+        // NOTE maybe init theme before the app run ?
+        // .child(
+        //     Scrollbar::vertical(&self.todo_list_scroll_handle).styles(|styles| {
+        //         styles
+        //             .track(|style| {
+        //                 style.bg(<Rgba as Into<Hsla>>::into(rgb(SCROLLBAR_COLOR).into()))
+        //             })
+        //             .thumb(|style| {
+        //                 style.bg(<Rgba as Into<Hsla>>::into(rgb(SCROLLBAR_COLOR).into()))
+        //             })
+        //     }),
+        // );
+        // TODO make every child(...) a variable to put it inside
+        let todo_list = v_flex()
+            .gap_1()
+            .id("todo-list")
+            .size_full()
+            .track_scroll(&self.todo_list_scroll_handle)
+            .overflow_y_scroll()
+            .w(relative(TODO_ITEM_WIDTH_AS_FRACTION))
+            .children(self.todos.iter().map(|todo| {
+                let id = todo.id;
+
+                let checkbox_state = if todo.completed {
+                    CheckboxState::Checked
+                } else {
+                    CheckboxState::Unchecked
+                };
+                let checkbox_bg = if todo.completed {
+                    rgb(CHECKBOX_BACKGROUND_ON_CHECK_COLOR)
+                } else {
+                    rgb(CHECKBOX_BACKGROUND_ON_UNCHECK_COLOR)
+                };
+                let custom_checkbox = base::Checkbox::new(("toggle-todo-complete", id))
+                    .checked(todo.completed)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.toggle_completion(id, cx);
+                    }))
+                    .child(
+                        CheckboxIndicator::new()
+                            .state(checkbox_state)
+                            .size(px(CHECKBOX_SIZE))
+                            .border_1()
+                            // why don't have rounded_1/2/3/..() ?
+                            .rounded(px(4.))
+                            .border_color(rgb(CHECKBOX_BORDER_COLOR))
+                            .bg(checkbox_bg)
+                            .when(todo.completed, |this| {
+                                this.child(
+                                    Icon::new(IconName::Check)
+                                        .size(px(CHECKBOX_CHECK_ICON_SIZE))
+                                        .text_color(rgb(CHECKBOX_CHECK_ICON_COLOR)),
+                                )
+                            }),
+                    );
+                let custom_button = ButtonCustomVariant::new(cx)
+                    .color(rgb(REMOVE_TODO_BUTTON_BACKGROUND_COLOR).into())
+                    .foreground(rgb(TEXT_COLOR).into())
+                    .hover(rgb(REMOVE_TODO_BUTTON_ON_HOVER_BACKGROUND_COLOR).into())
+                    .active(rgb(REMOVE_TODO_BUTTON_ON_ACTIVE_BACKGROUND_COLOR).into());
+
+                h_flex()
+                    .border_1()
+                    .border_color(rgb(TODO_ITEM_BACKGROUND_COLOR))
+                    .rounded_md()
+                    .bg(rgb(TODO_ITEM_BORDER_COLOR))
+                    .p_3()
+                    .gap_3()
+                    .child(custom_checkbox)
+                    .child(
+                        Label::new(todo.title.clone())
+                            // fill available width
+                            .flex_1()
+                            // giving a size == line wrapping, without it, label width keep
+                            // growing based on text length. we chose to give min 0 size just to
+                            // let label to be a text wrappable
+                            .text_color(rgb(TEXT_COLOR))
+                            .min_w_0()
+                            .line_height(rems(SPACE_BTW_TODO_TITLE_IN_REMS)),
+                    )
+                    .child(
+                        Button::new(("remove-todo", id))
+                            .label("remove")
+                            .custom(custom_button)
+                            .on_click(cx.listener(move |this, _, _, cx| this.remove_todo(id, cx))),
+                    )
+            }));
+        let todo_list_container = div()
+            .size_full()
             .flex_1()
             .min_h_0()
-            .pr_4()
-            // .debug_below()
-            .child(
-                v_flex()
-                    .gap_1()
-                    .id("todo-list")
-                    .size_full()
-                    .track_scroll(&self.todo_list_scroll_handle)
-                    .overflow_y_scroll()
-                    .children(self.todos.iter().map(|todo| {
-                        let id = todo.id;
-
-                        h_flex()
-                            .border_1()
-                            .justify_between()
-                            .border_color(gray_400())
-                            .rounded_md()
-                            .bg(gray_600())
-                            .p_2()
-                            .child(
-                                Checkbox::new(("toggle-todo-complete", id))
-                                    .checked(todo.completed)
-                                    .on_change(cx.listener(move |this, _, _, cx| {
-                                        this.toggle_completion(id, cx)
-                                    })),
-                            )
-                            .child(
-                                Label::new(todo.title.clone())
-                                    // wrapping works by giving a width for label
-                                    .w_3_5()
-                                    .line_height(rems(1.5)),
-                            )
-                            .child(
-                                Button::new(("remove-todo", id))
-                                    .primary()
-                                    .label("remove")
-                                    .on_click(
-                                        cx.listener(move |this, _, _, cx| this.remove_todo(id, cx)),
-                                    ),
-                            )
-                    })),
-            )
-            .child(
-                div()
-                    .size_full()
-                    .absolute()
-                    .top_0()
-                    .bottom_0()
-                    .right_neg_2()
-                    .vertical_scrollbar(&self.todo_list_scroll_handle),
-            );
+            .child(todo_list)
+            .child(fade_overlay_top)
+            .child(fade_overlay_bottom)
+            .child(scrollbar);
 
         root.child(
             root_container.children([
@@ -209,7 +360,8 @@ impl Render for TodoApp {
                 input_container
                     .child(Input::new(&self.input))
                     .into_any_element(),
-                todo_list.into_any_element(),
+                tasks_info_header.into_any_element(),
+                todo_list_container.into_any_element(),
             ]),
         )
     }
@@ -219,7 +371,7 @@ fn main() {
     gpui_kit::application().with_assets(Assets).run(|cx| {
         gpui_kit::init(cx);
 
-        let bound = Bounds::centered(None, size(px(600.), px(500.)), cx);
+        let bound = Bounds::centered(None, size(px(WINDOW_WIDTH), px(WINDOW_HEIGHT)), cx);
         let title_bar_options = Some(TitlebarOptions {
             title: Some(SharedString::new("Todo")),
             ..Default::default()
