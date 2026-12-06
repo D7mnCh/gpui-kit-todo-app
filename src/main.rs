@@ -4,7 +4,7 @@ use gpui_kit::{
     TitlebarOptions, Window, WindowBounds, WindowOptions,
     assets::Assets,
     base::{
-        self, CheckboxIndicator, CheckboxState, Input, StyledExt, h_flex,
+        self, CheckboxIndicator, CheckboxState, Input, Scrollbar, StyledExt, h_flex,
         input::{InputEvent, InputState},
         v_flex,
     },
@@ -12,7 +12,6 @@ use gpui_kit::{
         Icon, IconName,
         button::{Button, ButtonCustomVariant, ButtonVariants},
         label::Label,
-        scroll::ScrollableElement,
     },
     div, green, linear_color_stop, linear_gradient, point,
     prelude::{Context, FluentBuilder},
@@ -28,7 +27,6 @@ const SPACE_BTW_TODO_TITLE_IN_REMS: f32 = 1.5;
 const CHECKBOX_SIZE: f32 = 18.;
 const CHECKBOX_CHECK_ICON_SIZE: f32 = CHECKBOX_SIZE - 2.;
 
-// TODO change color of text and make it as like the one given with tokyonight
 // COLORS
 const TEXT_COLOR: u32 = 0xC0CAF5;
 const APP_BACKGROUND_COLOR: u32 = 0x0B1220;
@@ -204,6 +202,7 @@ impl Render for TodoApp {
         let input_container = div()
             .w_full()
             .bg(rgb(INPUT_BACKGROUND_COLOR))
+            .text_color(rgb(TEXT_COLOR))
             .rounded_md()
             .p_1();
 
@@ -249,7 +248,6 @@ impl Render for TodoApp {
                     0.0,
                 ),
             ));
-        // TODO change scrollbar color
         let scrollbar = div()
             .w_4()
             .absolute()
@@ -257,20 +255,16 @@ impl Render for TodoApp {
             .bottom_0()
             .right_neg_1()
             // BUG while scrolling, can focus on remove button
-            .vertical_scrollbar(&self.todo_list_scroll_handle);
-        // NOTE maybe init theme before the app run ?
-        // .child(
-        //     Scrollbar::vertical(&self.todo_list_scroll_handle).styles(|styles| {
-        //         styles
-        //             .track(|style| {
-        //                 style.bg(<Rgba as Into<Hsla>>::into(rgb(SCROLLBAR_COLOR).into()))
-        //             })
-        //             .thumb(|style| {
-        //                 style.bg(<Rgba as Into<Hsla>>::into(rgb(SCROLLBAR_COLOR).into()))
-        //             })
-        //     }),
-        // );
-        // TODO make every child(...) a variable to put it inside
+            .child(
+                Scrollbar::vertical(&self.todo_list_scroll_handle)
+                    // needed to force div() layout over a new custom one from the api
+                    .viewport_from_layout()
+                    .styles(|styles| {
+                        styles.thumb(|style| {
+                            style.bg(<Rgba as Into<Hsla>>::into(rgb(SCROLLBAR_COLOR).into()))
+                        })
+                    }),
+            );
         let todo_list = v_flex()
             .gap_1()
             .id("todo-list")
@@ -279,6 +273,7 @@ impl Render for TodoApp {
             .overflow_y_scroll()
             .w(relative(TODO_ITEM_WIDTH_AS_FRACTION))
             .children(self.todos.iter().map(|todo| {
+                // u get error if pass a non static value, get error cuz of todo which is borrowed but not static
                 let id = todo.id;
 
                 let checkbox_state = if todo.completed {
@@ -301,7 +296,7 @@ impl Render for TodoApp {
                             .state(checkbox_state)
                             .size(px(CHECKBOX_SIZE))
                             .border_1()
-                            // why don't have rounded_1/2/3/..() ?
+                            // why don't have rounded_1/2/3/..() as api ?
                             .rounded(px(4.))
                             .border_color(rgb(CHECKBOX_BORDER_COLOR))
                             .bg(checkbox_bg)
