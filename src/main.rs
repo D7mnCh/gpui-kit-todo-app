@@ -73,45 +73,10 @@ impl TodoApp {
             }),
         ];
 
-        let todos = vec![
-            Todo {
-                id: 0,
-                title: String::from("1"),
-                completed: false,
-            },
-            Todo {
-                id: 1,
-                title: String::from("2"),
-                completed: false,
-            },
-            Todo {
-                id: 2,
-                title: String::from("3"),
-                completed: false,
-            },
-            Todo {
-                id: 3,
-                title: String::from("4"),
-                completed: false,
-            },
-            Todo {
-                id: 4,
-                title: String::from("5"),
-                completed: false,
-            },
-            Todo {
-                id: 5,
-                title: String::from(
-                    " Large text is formatted text with a font size much bigger than normal so it’s easier for people with low vision to read, typically at least 18 points (about 24px on the web). Large-text formats can also include other changes to improve readability, and web standards define large text as 18pt. ",
-                ),
-                completed: false,
-            },
-        ];
-
         Self {
-            next_todo_id: todos.len(),
+            next_todo_id: 0,
             input,
-            todos,
+            todos: Vec::new(),
             todo_list_scroll_handle: ScrollHandle::new(),
             _subscription,
         }
@@ -329,11 +294,7 @@ impl Render for TodoApp {
                     .child(custom_checkbox)
                     .child(
                         Label::new(todo.title.clone())
-                            // fill available width
                             .flex_1()
-                            // giving a size == line wrapping, without it, label width keep
-                            // growing based on text length. we chose to give min 0 size just to
-                            // let label to be a text wrappable
                             .text_color(rgb(TEXT_COLOR))
                             .min_w_0()
                             .line_height(rems(SPACE_BTW_TODO_TITLE_IN_REMS)),
