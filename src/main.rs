@@ -1,7 +1,7 @@
 use gpui_kit::{
     AppContext, Bounds, BoxShadow, Entity, Hsla, InteractiveElement, IntoElement, ParentElement,
-    Render, Rgba, ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Subscription,
-    TitlebarOptions, Window, WindowBounds, WindowOptions,
+    Pixels, Render, Rgba, ScrollHandle, SharedString, StatefulInteractiveElement, Styled,
+    Subscription, TitlebarOptions, Window, WindowBounds, WindowOptions,
     assets::Assets,
     base::{
         self, CheckboxIndicator, CheckboxState, Input, Scrollbar, StyledExt, h_flex,
@@ -22,7 +22,7 @@ use gpui_kit::{
 const WINDOW_WIDTH: f32 = 600.;
 const WINDOW_HEIGHT: f32 = 500.;
 const TODO_ITEM_WIDTH_AS_FRACTION: f32 = 0.97;
-const FADE_OVERLAY_HEIGHT: f32 = 20.;
+const FADE_OVERLAY_HEIGHT: f32 = 6.;
 const SPACE_BTW_TODO_TITLE_IN_REMS: f32 = 1.5;
 const CHECKBOX_SIZE: f32 = 18.;
 const CHECKBOX_CHECK_ICON_SIZE: f32 = CHECKBOX_SIZE - 2.;
@@ -206,17 +206,25 @@ impl Render for TodoApp {
             .rounded_md()
             .p_1();
 
+        // opacity dynamicllay change if enters a certain range before start/end of todo-item's edge that gradually
+        // decrease/increase. using (Value - min) / (max - min) equation to convert value to interval of 0. and 1.
+        // . We will using clamp.
+        // if distance > FADE_OVERLAY_HEIGHT means result > 1., in that case opacity be 1. .
+        let fade_opacity =
+            |distance: Pixels| (distance.as_f32() / FADE_OVERLAY_HEIGHT).clamp(0., 1.);
+        let scroll_max_offset_y = self.todo_list_scroll_handle.max_offset().y;
+        let scroll_current_offset_y = -self.todo_list_scroll_handle.offset().y; // positive
+        let top_fade_overlay_opacity = fade_opacity(scroll_current_offset_y);
+        let bottom_fade_overlay_opacity =
+            fade_opacity(scroll_max_offset_y - scroll_current_offset_y);
         let fade_overlay_top = div()
             .absolute()
             .top_0()
             .w(relative(TODO_ITEM_WIDTH_AS_FRACTION))
-            .h(px(20.0))
-            // i was cmp between floats with equal (hard to get it right), should use quantity operators instead
-            .when(-self.todo_list_scroll_handle.offset().y <= px(0.), |this| {
-                this.opacity(0.)
-            })
+            .h(px(FADE_OVERLAY_HEIGHT))
+            .opacity(top_fade_overlay_opacity)
             .bg(linear_gradient(
-                0., // fade begin top
+                0., // fade begin from top
                 linear_color_stop(
                     // NOTE don't know why the need of this qualified syntax, i think it can detect the type from the context
                     <Rgba as Into<Hsla>>::into(rgb(TODO_LIST_FADE_OVERLAY_COLOR)).opacity(0.0),
@@ -232,12 +240,9 @@ impl Render for TodoApp {
             .bottom_0()
             .w(relative(TODO_ITEM_WIDTH_AS_FRACTION))
             .h(px(FADE_OVERLAY_HEIGHT))
-            .when(
-                -self.todo_list_scroll_handle.offset().y
-                    >= self.todo_list_scroll_handle.max_offset().y,
-                |this| this.opacity(0.),
-            )
+            .opacity(bottom_fade_overlay_opacity)
             .bg(linear_gradient(
+                // fade begin from top, but start at full capacity from the beginning and dencreasing all the way down
                 0.0,
                 linear_color_stop(
                     <Rgba as Into<Hsla>>::into(rgb(TODO_LIST_FADE_OVERLAY_COLOR)).opacity(0.0),
