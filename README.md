@@ -1,10 +1,11 @@
 # Ai Disclosure
-- code %99.8 written by me (yes me not him)
+- code %99.8 written by me (yes.. me not him)
 - used to ask quastions about the framework and the idiomatic way to write impl (after try/did one by me) in iodiomatic rust
 # Gpui-todo-app
 todo app using gpui-kit framework
 
-![todo app screenshot](./todo-app.png)
+<!--![todo app screenshot](./todo-app.png)-->
+<img src="./todo-app.png" alt="todo app screenshot" width="400" height= "400"/>
 
 # Some Features
 - todo title impl line wrapping
@@ -25,4 +26,5 @@ todo app using gpui-kit framework
 - take available space => `flex_1()`
 - take "parent's" full high and width  => `size_full()`
 - padding is a reserve space for one element/child
+- properties get impl for all child and not only one (if have multiple)
 - giving a size to a label == line wrapping, without it, label width keep growing based on text length. can chose to give min 0 size just to let label to be a text wrappable

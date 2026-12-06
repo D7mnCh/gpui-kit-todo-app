@@ -1,7 +1,7 @@
 use gpui_kit::{
-    AppContext, Bounds, BoxShadow, Entity, Hsla, InteractiveElement, IntoElement, ParentElement,
-    Pixels, Render, Rgba, ScrollHandle, SharedString, StatefulInteractiveElement, Styled,
-    Subscription, TitlebarOptions, Window, WindowBounds, WindowOptions,
+    AppContext, Bounds, BoxShadow, Entity, Hsla, InteractiveElement, IntoElement, IsZero,
+    ParentElement, Pixels, Render, Rgba, ScrollHandle, SharedString, StatefulInteractiveElement,
+    Styled, Subscription, TitlebarOptions, Window, WindowBounds, WindowOptions,
     assets::Assets,
     base::{
         self, CheckboxIndicator, CheckboxState, Input, Scrollbar, StyledExt, h_flex,
@@ -171,17 +171,29 @@ impl Render for TodoApp {
             .rounded_md()
             .p_1();
 
-        // opacity dynamicllay change if enters a certain range before start/end of todo-item's edge that gradually
-        // decrease/increase. using (Value - min) / (max - min) equation to convert value to interval of 0. and 1.
-        // . We will using clamp.
+        /*
+        opacity dynamicllay change if enters a certain range before start/end of todo-item's edge that gradually
+        decrease/increase. using (Value - min) / (max - min) equation to convert value to interval of 0. and 1.
+        . We will using clamp.
+        */
         // if distance > FADE_OVERLAY_HEIGHT means result > 1., in that case opacity be 1. .
         let fade_opacity =
             |distance: Pixels| (distance.as_f32() / FADE_OVERLAY_HEIGHT).clamp(0., 1.);
         let scroll_max_offset_y = self.todo_list_scroll_handle.max_offset().y;
         let scroll_current_offset_y = -self.todo_list_scroll_handle.offset().y; // positive
-        let top_fade_overlay_opacity = fade_opacity(scroll_current_offset_y);
-        let bottom_fade_overlay_opacity =
-            fade_opacity(scroll_max_offset_y - scroll_current_offset_y);
+        // check if no scrollbar available, a fade won't appear when trying to scroll upward with the mouse wheel
+        let top_fade_overlay_opacity = if !scroll_max_offset_y.is_zero() {
+            fade_opacity(scroll_current_offset_y)
+        } else {
+            0.
+        };
+        // handle if scroll_max_offset_y.is_zero() other ways, after adding new item that increases scroll_max_offset_y, fade deleyed to appear
+        // cuz scroll_max_offset_y not in sync with TodoApp.add() update
+        let bottom_fade_overlay_opacity = if !scroll_max_offset_y.is_zero() {
+            fade_opacity(scroll_max_offset_y - scroll_current_offset_y)
+        } else {
+            1.
+        };
         let fade_overlay_top = div()
             .absolute()
             .top_0()
@@ -192,13 +204,10 @@ impl Render for TodoApp {
                 0., // fade begin from top
                 linear_color_stop(
                     // NOTE don't know why the need of this qualified syntax, i think it can detect the type from the context
-                    <Rgba as Into<Hsla>>::into(rgb(TODO_LIST_FADE_OVERLAY_COLOR)).opacity(0.0),
+                    Hsla::from(rgb(TODO_LIST_FADE_OVERLAY_COLOR)).opacity(0.0),
                     0.0,
                 ),
-                linear_color_stop(
-                    <Rgba as Into<Hsla>>::into(rgb(TODO_LIST_FADE_OVERLAY_COLOR)),
-                    1.0,
-                ),
+                linear_color_stop(Hsla::from(rgb(TODO_LIST_FADE_OVERLAY_COLOR)), 1.0),
             ));
         let fade_overlay_bottom = div()
             .absolute()
@@ -210,13 +219,10 @@ impl Render for TodoApp {
                 // fade begin from top, but start at full capacity from the beginning and dencreasing all the way down
                 0.0,
                 linear_color_stop(
-                    <Rgba as Into<Hsla>>::into(rgb(TODO_LIST_FADE_OVERLAY_COLOR)).opacity(0.0),
+                    Hsla::from(rgb(TODO_LIST_FADE_OVERLAY_COLOR)).opacity(0.0),
                     1.0,
                 ),
-                linear_color_stop(
-                    <Rgba as Into<Hsla>>::into(rgb(TODO_LIST_FADE_OVERLAY_COLOR)),
-                    0.0,
-                ),
+                linear_color_stop(Hsla::from(rgb(TODO_LIST_FADE_OVERLAY_COLOR)), 0.0),
             ));
         let scrollbar = div()
             .w_4()
@@ -266,7 +272,7 @@ impl Render for TodoApp {
                             .state(checkbox_state)
                             .size(px(CHECKBOX_SIZE))
                             .border_1()
-                            // why don't have rounded_1/2/3/..() as api ?
+                            // NOTE why don't have rounded_1/2/3/..() as api ?
                             .rounded(px(4.))
                             .border_color(rgb(CHECKBOX_BORDER_COLOR))
                             .bg(checkbox_bg)
